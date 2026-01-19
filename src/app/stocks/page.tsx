@@ -26,8 +26,19 @@ function StocksPage() {
     const [page, setPage] = useState(1);
     const [cursors, setCursors] = useState<any[]>([null]); // cursors[i] = startAfter doc for page i+1
     const [hasMore, setHasMore] = useState(true);
+
     const [searching, setSearching] = useState(false);
+    const [searchType, setSearchType] = useState<'name' | 'category'>('name');
+
+    // Active Search State (committed on Search click)
+    const [activeQuery, setActiveQuery] = useState("");
+    const [activeSearchType, setActiveSearchType] = useState<'name' | 'category'>('name');
+
     const [godownsMap, setGodownsMap] = useState<Record<string, string>>({});
+
+    // Derived values for summary
+    const totalQuantity = stocks.reduce((acc, item) => acc + item.quantity, 0);
+    const totalValue = stocks.reduce((acc, item) => acc + (item.price * item.quantity), 0);
 
     const router = useRouter();
     const PAGE_SIZE = 20;
@@ -48,7 +59,7 @@ function StocksPage() {
     }, []);
 
     // 2. Fetch Initial Stocks (or search results)
-    const fetchStocks = async (isSearch = false) => {
+    const fetchStocks = async () => {
         setLoading(true);
         try {
             let q;
@@ -56,13 +67,16 @@ function StocksPage() {
             const itemsCollectionGroup = collectionGroup(db, 'items');
             const startDoc = cursors[page - 1]; // For page 1, index 0 -> null
 
-            if (isSearch && queryText.trim()) {
+            // Use activeQuery for fetching
+            if (activeQuery.trim()) {
                 // Search Logic (Case Insensitive)
-                const searchLower = queryText.toLowerCase();
+                const searchLower = activeQuery.toLowerCase();
+                const searchField = activeSearchType === 'name' ? 'nameLowerCase' : 'categoryLowerCase';
+
                 q = query(
                     itemsCollectionGroup,
-                    where('nameLowerCase', '>=', searchLower),
-                    where('nameLowerCase', '<=', searchLower + '\uf8ff'),
+                    where(searchField, '>=', searchLower),
+                    where(searchField, '<=', searchLower + '\uf8ff'),
                     limit(PAGE_SIZE)
                 );
             } else {
@@ -125,11 +139,11 @@ function StocksPage() {
         }
     };
 
-    // Effect for Initial Load and Page Changes
+    // Effect for Initial Load and Page Changes (Re-fetch when page or active search changes)
     useEffect(() => {
         fetchStocks();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page]);
+    }, [page, activeQuery, activeSearchType]);
 
     // Handle Search
     const handleSearch = (e: React.FormEvent) => {
@@ -137,7 +151,19 @@ function StocksPage() {
         setPage(1);
         setCursors([null]);
         setSearching(true);
-        fetchStocks(true);
+
+        // Commit current input values to active state logic
+        setActiveQuery(queryText);
+        setActiveSearchType(searchType);
+
+        // useEffect will trigger fetchStocks because activeQuery/activeSearchType changes
+        // But if they are SAME as before, useEffect won't trigger. 
+        // In that case, we might want to force fetch? 
+        // For now, let's assume changing param triggers it, or same param doesn't need refresh.
+        // To be safe for "Refresh" behavior: 
+        if (queryText === activeQuery && searchType === activeSearchType && page === 1) {
+            fetchStocks();
+        }
     };
 
     // Download to Excel
@@ -177,22 +203,32 @@ function StocksPage() {
                     </div>
 
                     <div className="flex gap-2 w-full md:w-auto">
-                        <form onSubmit={handleSearch} className="relative flex-1 md:w-96">
-                            <input
-                                type="text"
-                                value={queryText}
-                                onChange={(e) => setQueryText(e.target.value)}
-                                className="w-full pl-10 pr-4 py-2 border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-black shadow-sm"
-                                placeholder="Search by product name..."
-                            />
-                            <Search className="absolute left-3 top-2.5 text-gray-400" size={18} />
-                            <button
-                                type="submit"
-                                className="absolute right-2 top-1.5 px-3 py-1 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition"
+                        <div className="relative flex-1 md:w-96 flex gap-2">
+                            <select
+                                value={searchType}
+                                onChange={(e) => setSearchType(e.target.value as 'name' | 'category')}
+                                className="px-3 py-2 border rounded-xl focus:ring-2 focus:ring-blue-500 bg-white text-sm text-black"
                             >
-                                Search
-                            </button>
-                        </form>
+                                <option value="name">Product</option>
+                                <option value="category">Category</option>
+                            </select>
+                            <form onSubmit={handleSearch} className="relative flex-1">
+                                <input
+                                    type="text"
+                                    value={queryText}
+                                    onChange={(e) => setQueryText(e.target.value)}
+                                    className="w-full pl-10 pr-4 py-2 border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-black shadow-sm"
+                                    placeholder={searchType === 'name' ? "product name..." : "Search by category..."}
+                                />
+                                <Search className="absolute left-3 top-2.5 text-gray-400" size={18} />
+                                <button
+                                    type="submit"
+                                    className="absolute right-2 top-1.5 px-3 py-1 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition"
+                                >
+                                    Search
+                                </button>
+                            </form>
+                        </div>
 
                         <button
                             onClick={downloadToExcel}
@@ -206,6 +242,26 @@ function StocksPage() {
                     </div>
                 </div>
 
+                {/* Search Summary Box */}
+                {(activeQuery.trim().length > 0) && (
+                    <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6 flex flex-col md:flex-row gap-6 md:items-center">
+                        <div>
+                            <span className="text-sm text-blue-600 font-medium uppercase tracking-wide">Included Items</span>
+                            <div className="text-2xl font-bold text-gray-900">{stocks.length}</div>
+                        </div>
+                        <div className="h-full w-px bg-blue-200 hidden md:block"></div>
+                        <div>
+                            <span className="text-sm text-blue-600 font-medium uppercase tracking-wide">Total Quantity</span>
+                            <div className="text-2xl font-bold text-gray-900">{totalQuantity} <span className="text-base font-normal text-gray-500">units</span></div>
+                        </div>
+                        <div className="h-full w-px bg-blue-200 hidden md:block"></div>
+                        <div>
+                            <span className="text-sm text-blue-600 font-medium uppercase tracking-wide">Total Value</span>
+                            <div className="text-2xl font-bold text-gray-900">₹{totalValue.toLocaleString()}</div>
+                        </div>
+                    </div>
+                )}
+
                 {/* Content */}
                 <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
                     {/* Header Row (Desktop) */}
@@ -213,7 +269,8 @@ function StocksPage() {
                         <div className="col-span-4">Product Name</div>
                         <div className="col-span-2">SKU</div>
                         <div className="col-span-2 text-right">Quantity</div>
-                        <div className="col-span-2 text-right">Price</div>
+                        <div className="col-span-1 text-right">Price</div>
+                        <div className="col-span-1 text-right">Category</div>
                         <div className="col-span-2 text-right">Godown</div>
                     </div>
 
@@ -260,9 +317,14 @@ function StocksPage() {
                                 </div>
 
                                 {/* Price */}
-                                <div className="col-span-2 w-full flex justify-between md:justify-end items-center">
+                                <div className="col-span-1 w-full flex justify-between md:justify-end items-center">
                                     <span className="md:hidden text-sm text-gray-500">Price:</span>
                                     <span className="text-gray-600">₹{item.price}</span>
+                                </div>
+                                {/* Category */}
+                                <div className="col-span-1 w-full flex justify-between md:justify-end items-center">
+                                    <span className="md:hidden text-sm text-gray-500">Category:</span>
+                                    <span className="text-gray-600 text-sm">{item.category || '-'}</span>
                                 </div>
 
                                 {/* Godown */}
@@ -276,32 +338,32 @@ function StocksPage() {
                             </div>
                         ))}
                     </div>
-
-                    {/* Pagination Controls */}
-                    {stocks.length > 0 && (
-                        <div className="p-4 border-t border-gray-100 flex justify-between items-center bg-gray-50">
-                            <button
-                                onClick={() => setPage(p => Math.max(1, p - 1))}
-                                disabled={page === 1 || loading}
-                                className={`flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium bg-white hover:bg-gray-50 ${page === 1 || loading ? 'opacity-50 cursor-not-allowed' : 'text-gray-700'
-                                    }`}
-                            >
-                                <ChevronLeft size={16} className="mr-1" /> Previous
-                            </button>
-                            <span className="text-sm text-gray-600">
-                                Page {page}
-                            </span>
-                            <button
-                                onClick={() => setPage(p => p + 1)}
-                                disabled={!hasMore || loading}
-                                className={`flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium bg-white hover:bg-gray-50 ${!hasMore || loading ? 'opacity-50 cursor-not-allowed' : 'text-gray-700'
-                                    }`}
-                            >
-                                Next <ChevronRight size={16} className="ml-1" />
-                            </button>
-                        </div>
-                    )}
                 </div>
+
+                {/* Pagination Controls */}
+                {stocks.length > 0 && (
+                    <div className="p-4 border-t border-gray-100 flex justify-between items-center bg-gray-50">
+                        <button
+                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                            disabled={page === 1 || loading}
+                            className={`flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium bg-white hover:bg-gray-50 ${page === 1 || loading ? 'opacity-50 cursor-not-allowed' : 'text-gray-700'
+                                }`}
+                        >
+                            <ChevronLeft size={16} className="mr-1" /> Previous
+                        </button>
+                        <span className="text-sm text-gray-600">
+                            Page {page}
+                        </span>
+                        <button
+                            onClick={() => setPage(p => p + 1)}
+                            disabled={!hasMore || loading}
+                            className={`flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium bg-white hover:bg-gray-50 ${!hasMore || loading ? 'opacity-50 cursor-not-allowed' : 'text-gray-700'
+                                }`}
+                        >
+                            Next <ChevronRight size={16} className="ml-1" />
+                        </button>
+                    </div>
+                )}
             </div>
         </div>
     );

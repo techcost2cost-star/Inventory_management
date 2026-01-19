@@ -193,7 +193,8 @@ export default function TransactionForm({ godowns, onTransactionComplete }: { go
                     qty,
                     reason || "Sold",
                     user.uid,
-                    user.email || ""
+                    user.email || "",
+                    Number(price) || 0
                 );
                 setSuccess("Sold successfully");
             }
@@ -357,7 +358,7 @@ export default function TransactionForm({ godowns, onTransactionComplete }: { go
                             required
                         />
                     </div>
-                    {mode === 'INPUT' && (
+                    {(mode === 'INPUT' || mode === 'SELL') && (
                         <>
                             <div className="col-span-1">
                                 <label className="block text-xs font-medium text-gray-500 mb-1">Price</label>
@@ -384,7 +385,8 @@ export default function TransactionForm({ godowns, onTransactionComplete }: { go
                             </div>
                         </>
                     )}
-                    <div className={mode === 'INPUT' ? "col-span-1" : "col-span-3"}>
+
+                    <div className={(mode === 'INPUT' || mode === 'SELL') ? "col-span-1" : "col-span-3"}>
                         <label className="block text-xs font-medium text-gray-500 mb-1">Reason (Optional)</label>
                         <input
                             type="text"

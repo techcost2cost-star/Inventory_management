@@ -3,11 +3,12 @@ import Link from "next/link";
 import { useAuth } from "../context/AuthContext";
 import { auth } from "../../firebase/firebaseConfig";
 import { signOut } from "firebase/auth";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 
 export default function Navbar() {
     const { user, role } = useAuth();
     const router = useRouter();
+    const pathname = usePathname();
 
     const handleLogout = async () => {
         try {
@@ -31,13 +32,13 @@ export default function Navbar() {
                             </Link>
                         </div>
                         <div className="hidden md:flex md:items-center md:ml-6 space-x-4">
-                            <Link href="/dashboard" className="text-gray-600 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium">
+                            <Link href="/dashboard" className={`px-3 py-2 rounded-md text-sm font-medium ${pathname === '/dashboard' ? 'text-blue-600' : 'text-gray-600 hover:text-blue-600'}`}>
                                 Dashboard
                             </Link>
-                            <Link href="/stocks" className="text-gray-600 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium">
+                            <Link href="/stocks" className={`px-3 py-2 rounded-md text-sm font-medium ${pathname === '/stocks' ? 'text-blue-600' : 'text-gray-600 hover:text-blue-600'}`}>
                                 Stocks
                             </Link>
-                            <Link href="/godowns" className="text-gray-600 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium">
+                            <Link href="/godowns" className={`px-3 py-2 rounded-md text-sm font-medium ${pathname === '/godowns' ? 'text-blue-600' : 'text-gray-600 hover:text-blue-600'}`}>
                                 Godowns
                             </Link>
                         </div>
@@ -59,9 +60,9 @@ export default function Navbar() {
             {/* Mobile menu (simple version) */}
             <div className="sm:hidden border-t border-gray-200">
                 <div className="flex justify-around py-2">
-                    <Link href="/dashboard" className="text-gray-600 hover:text-gray-900 px-3 py-2 text-sm font-medium">Dashboard</Link>
-                    <Link href="/stocks" className="text-gray-600 hover:text-gray-900 px-3 py-2 text-sm font-medium">Stocks</Link>
-                    <Link href="/transactions" className="text-gray-600 hover:text-gray-900 px-3 py-2 text-sm font-medium">Transactions</Link>
+                    <Link href="/dashboard" className={`px-3 py-2 text-sm font-medium ${pathname === '/dashboard' ? 'text-blue-600' : 'text-gray-600 hover:text-gray-900'}`}>Dashboard</Link>
+                    <Link href="/stocks" className={`px-3 py-2 text-sm font-medium ${pathname === '/stocks' ? 'text-blue-600' : 'text-gray-600 hover:text-gray-900'}`}>Stocks</Link>
+                    <Link href="/transactions" className={`px-3 py-2 text-sm font-medium ${pathname === '/transactions' ? 'text-blue-600' : 'text-gray-600 hover:text-gray-900'}`}>Transactions</Link>
                 </div>
             </div>
         </nav>

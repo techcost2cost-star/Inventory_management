@@ -109,6 +109,7 @@ function TransactionList() {
                                     <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Type</th>
                                     <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Item</th>
                                     <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Qty</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Price</th>
                                     <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">From</th>
                                     <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">To</th>
                                     <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Reason</th>
@@ -116,9 +117,9 @@ function TransactionList() {
                             </thead>
                             <tbody className="divide-y divide-gray-100">
                                 {loading ? (
-                                    <tr><td colSpan={7} className="px-6 py-8 text-center">Loading...</td></tr>
+                                    <tr><td colSpan={8} className="px-6 py-8 text-center">Loading...</td></tr>
                                 ) : transactions.length === 0 ? (
-                                    <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500">No transactions found</td></tr>
+                                    <tr><td colSpan={8} className="px-6 py-8 text-center text-gray-500">No transactions found</td></tr>
                                 ) : (
                                     transactions.map((t, idx) => (
                                         <tr key={idx} className="hover:bg-gray-50 transition-colors">
@@ -138,6 +139,9 @@ function TransactionList() {
                                                 <div className="text-xs text-gray-400 font-normal">{t.sku}</div>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 font-mono">{t.quantity}</td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 font-mono">
+                                                {(t.type === 'IN' || t.type === 'OUT') ? (t.price !== undefined ? `₹${t.price}` : '-') : '-'}
+                                            </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                                 {t.fromGodownId ? (godownsMap[t.fromGodownId] || t.fromGodownId) : '-'}
                                             </td>

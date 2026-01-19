@@ -3,10 +3,10 @@ import React, { useEffect, useState } from "react";
 import withAuth from "../../../components/withAuth";
 import { useAuth } from "../../../context/AuthContext";
 import { db } from "../../../../firebase/firebaseConfig";
-import { doc, getDoc, collection, getDocs, query, limit, startAfter, orderBy } from "firebase/firestore";
+import { doc, getDoc, collection, getDocs, query, limit, startAfter, orderBy, where } from "firebase/firestore";
 import { inventoryService, Item } from "../../../services/inventoryService";
 import { useParams } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -16,6 +16,19 @@ function GodownDetail() {
     const [godownName, setGodownName] = useState("");
     const [items, setItems] = useState<Item[]>([]);
     const [loading, setLoading] = useState(true);
+
+    // Search State
+    const [queryText, setQueryText] = useState("");
+    const [searchType, setSearchType] = useState<'name' | 'category'>('name');
+    const [searching, setSearching] = useState(false);
+
+    // Active Search State
+    const [activeQuery, setActiveQuery] = useState("");
+    const [activeSearchType, setActiveSearchType] = useState<'name' | 'category'>('name');
+
+    // Derived values for summary
+    const totalQuantity = items.reduce((acc, item) => acc + item.quantity, 0);
+    const totalValue = items.reduce((acc, item) => acc + (item.price * item.quantity), 0);
 
     // Pagination State
     const [page, setPage] = useState(1);
@@ -49,7 +62,8 @@ function GodownDetail() {
         if (id) {
             fetchItems();
         }
-    }, [id, page]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id, page, activeQuery, activeSearchType]);
 
     const fetchGodownDetails = async () => {
         const docRef = doc(db, "godowns", id);
@@ -63,19 +77,35 @@ function GodownDetail() {
         setLoading(true);
         try {
             const startDoc = cursors[page - 1];
-            let q = query(
-                collection(db, `godowns/${id}/items`),
-                orderBy("name"), // Assuming we want to sort by name
-                limit(ITEMS_PER_PAGE)
-            );
+            let q;
 
-            if (startDoc) {
+            if (activeQuery.trim()) {
+                // Search Logic
+                const searchLower = activeQuery.toLowerCase();
+                const searchField = activeSearchType === 'name' ? 'nameLowerCase' : 'categoryLowerCase';
+
+                q = query(
+                    collection(db, `godowns/${id}/items`),
+                    where(searchField, '>=', searchLower),
+                    where(searchField, '<=', searchLower + '\uf8ff'),
+                    limit(ITEMS_PER_PAGE)
+                );
+            } else {
+                // Default List
                 q = query(
                     collection(db, `godowns/${id}/items`),
                     orderBy("name"),
-                    startAfter(startDoc),
                     limit(ITEMS_PER_PAGE)
                 );
+
+                if (startDoc) {
+                    q = query(
+                        collection(db, `godowns/${id}/items`),
+                        orderBy("name"),
+                        startAfter(startDoc),
+                        limit(ITEMS_PER_PAGE)
+                    );
+                }
             }
 
             const querySnapshot = await getDocs(q);
@@ -144,6 +174,19 @@ function GodownDetail() {
         }
     };
 
+    const handleSearch = (e: React.FormEvent) => {
+        e.preventDefault();
+        setPage(1);
+        setCursors([null]);
+        setSearching(true);
+        setActiveQuery(queryText);
+        setActiveSearchType(searchType);
+
+        if (queryText === activeQuery && searchType === activeSearchType && page === 1) {
+            fetchItems();
+        }
+    };
+
     const handleEditItem = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!editingItem || !user?.email) return;
@@ -188,15 +231,64 @@ function GodownDetail() {
             <div className="max-w-7xl mx-auto">
                 <div className="flex justify-between items-center mb-8">
                     <h1 className="text-3xl font-bold text-gray-800">{godownName} Inventory</h1>
-                    {(role === 'admin' || role === 'manager') && (
-                        <button
-                            onClick={() => setShowAddModal(true)}
-                            className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition"
-                        >
-                            Add Item
-                        </button>
-                    )}
+                    <div className="flex flex-col md:flex-row gap-4 items-center">
+                        <div className="flex gap-2 w-full md:w-auto">
+                            <select
+                                value={searchType}
+                                onChange={(e) => setSearchType(e.target.value as 'name' | 'category')}
+                                className="px-3 py-2 border rounded-xl focus:ring-2 focus:ring-blue-500 bg-white text-sm text-black w-28"
+                            >
+                                <option value="name">Product</option>
+                                <option value="category">Category</option>
+                            </select>
+                            <form onSubmit={handleSearch} className="relative flex-1 md:w-64">
+                                <input
+                                    type="text"
+                                    value={queryText}
+                                    onChange={(e) => setQueryText(e.target.value)}
+                                    className="w-full pl-10 pr-4 py-2 border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-black shadow-sm"
+                                    placeholder={searchType === 'name' ? "Search product..." : "Search category..."}
+                                />
+                                <Search className="absolute left-3 top-2.5 text-gray-400" size={18} />
+                            </form>
+                            <button
+                                onClick={handleSearch}
+                                className="px-3 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition"
+                            >
+                                Search
+                            </button>
+                        </div>
+
+                        {(role === 'admin' || role === 'manager') && (
+                            <button
+                                onClick={() => setShowAddModal(true)}
+                                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition whitespace-nowrap"
+                            >
+                                Add Item
+                            </button>
+                        )}
+                    </div>
                 </div>
+
+                {/* Search Summary Box */}
+                {(activeQuery.trim().length > 0) && (
+                    <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6 flex flex-col md:flex-row gap-6 md:items-center">
+                        <div>
+                            <span className="text-sm text-blue-600 font-medium uppercase tracking-wide">Included Items</span>
+                            <div className="text-2xl font-bold text-gray-900">{items.length}</div>
+                        </div>
+                        <div className="h-full w-px bg-blue-200 hidden md:block"></div>
+                        <div>
+                            <span className="text-sm text-blue-600 font-medium uppercase tracking-wide">Total Quantity</span>
+                            <div className="text-2xl font-bold text-gray-900">{totalQuantity} <span className="text-base font-normal text-gray-500">units</span></div>
+                        </div>
+                        <div className="h-full w-px bg-blue-200 hidden md:block"></div>
+                        <div>
+                            <span className="text-sm text-blue-600 font-medium uppercase tracking-wide">Total Value</span>
+                            <div className="text-2xl font-bold text-gray-900">₹{totalValue.toLocaleString()}</div>
+                        </div>
+                    </div>
+                )}
 
                 <div className="bg-white rounded-lg shadow overflow-hidden mb-6">
                     <table className="min-w-full divide-y divide-gray-200">
@@ -357,7 +449,7 @@ function GodownDetail() {
                                         onChange={e => setTransferData({ ...transferData, reason: e.target.value })}
                                         className="w-full px-3 py-2 border rounded text-black"
                                         placeholder="e.g. Stock balancing"
-                                        
+
                                     />
                                 </div>
 

@@ -31,6 +31,7 @@ export interface TransactionRecord {
     userEmail: string;
     timestamp?: any;
     category?: string;
+    price?: number;
 }
 
 export const inventoryService = {
@@ -50,7 +51,8 @@ export const inventoryService = {
                 } else {
                     transaction.set(itemRef, {
                         ...item,
-                        nameLowerCase: item.name.toLowerCase()
+                        nameLowerCase: item.name.toLowerCase(),
+                        categoryLowerCase: item.category ? item.category.toLowerCase() : ""
                     });
                 }
 
@@ -66,6 +68,7 @@ export const inventoryService = {
                     userId,
                     userEmail,
                     category: item.category,
+                    price: item.price || 0, // Ensure price is logged
                     timestamp: serverTimestamp()
                 });
             });
@@ -77,7 +80,7 @@ export const inventoryService = {
     },
 
     // Remove Stock (Outward)
-    removeItem: async (godownId: string, sku: string, quantity: number, reason: string, userId: string, userEmail: string) => {
+    removeItem: async (godownId: string, sku: string, quantity: number, reason: string, userId: string, userEmail: string, price?: number) => {
         try {
             await runTransaction(db, async (transaction) => {
                 const itemRef = doc(db, `godowns/${godownId}/items`, sku);
@@ -106,6 +109,7 @@ export const inventoryService = {
                     reason,
                     userId,
                     userEmail,
+                    price: price || 0,
                     timestamp: serverTimestamp()
                 });
             });
@@ -145,7 +149,8 @@ export const inventoryService = {
                     transaction.set(destItemRef, {
                         ...sourceData,
                         quantity: quantity,
-                        nameLowerCase: sourceData.name.toLowerCase()
+                        nameLowerCase: sourceData.name.toLowerCase(),
+                        categoryLowerCase: sourceData.category ? sourceData.category.toLowerCase() : ""
                     });
                 }
 
@@ -184,6 +189,9 @@ export const inventoryService = {
                     const updatePayload: any = { ...updates };
                     if (updates.name) {
                         updatePayload.nameLowerCase = updates.name.toLowerCase();
+                    }
+                    if (updates.category) {
+                        updatePayload.categoryLowerCase = updates.category.toLowerCase();
                     }
                     transaction.update(itemRef, updatePayload);
 
