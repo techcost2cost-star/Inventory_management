@@ -155,7 +155,7 @@ function TransactionList() {
                     </div>
 
                     {/* Pagination */}
-                    <div className="bg-gray-50 px-6 py-4 border-t border-gray-100 flex justify-between items-center bg-gray-50 rounded-b-xl">
+                    <div className="bg-gray-50 px-6 py-4 border-t border-gray-100 flex justify-between items-center rounded-b-xl">
                         <button
                             onClick={() => setPage(p => Math.max(1, p - 1))}
                             disabled={page === 1 || loading}
