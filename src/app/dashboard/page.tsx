@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import withAuth from "../../components/withAuth";
-import { collection, getDocs, orderBy, query, limit } from "firebase/firestore";
+import { collection, getDocs, orderBy, query, limit, doc, getDoc, collectionGroup, setDoc } from "firebase/firestore";
 import { db } from "../../../firebase/firebaseConfig";
 import TransactionForm from "../../components/dashboard/TransactionForm";
 import ProductSearch from "../../components/dashboard/ProductSearch";
 import RecentActivitySmall from "../../components/dashboard/RecentActivitySmall";
 import RecentTransactionsList from "../../components/dashboard/RecentTransactionsList";
+import StockSummaryBox from "../../components/dashboard/StockSummaryBox";
 import { TransactionRecord } from "../../services/inventoryService";
 
 interface Godown {
@@ -16,15 +17,22 @@ interface Godown {
     isPrimary?: boolean;
 }
 
+interface StockSummary {
+    totalItems: number;
+    totalQuantity: number;
+    totalValue: number;
+}
+
 function Dashboard() {
     const [godowns, setGodowns] = useState<Godown[]>([]);
     const [recentTransactions, setRecentTransactions] = useState<TransactionRecord[]>([]);
+    const [stockSummary, setStockSummary] = useState<StockSummary | null>(null);
     const [loading, setLoading] = useState(true);
 
     const fetchData = async () => {
         setLoading(true);
         try {
-            // Fetch Godowns
+            // 1. Fetch Godowns
             const godownsSnapshot = await getDocs(collection(db, "godowns"));
             const godownsData = godownsSnapshot.docs.map((doc) => ({
                 id: doc.id,
@@ -34,7 +42,7 @@ function Dashboard() {
             godownsData.sort((a, b) => (a.isPrimary ? -1 : 1));
             setGodowns(godownsData);
 
-            // Fetch Transactions
+            // 2. Fetch Transactions
             const transactionsQuery = query(
                 collection(db, "transactions"),
                 orderBy("timestamp", "desc"),
@@ -45,6 +53,34 @@ function Dashboard() {
                 ...doc.data(),
             })) as TransactionRecord[];
             setRecentTransactions(transactionsData);
+
+            // 3. Fetch Stock Summary (Optimized)
+            const aggRef = doc(db, "metrics", "aggregate");
+            const aggDoc = await getDoc(aggRef);
+
+            if (aggDoc.exists()) {
+                setStockSummary(aggDoc.data() as StockSummary);
+            } else {
+                // Initialize Aggregate Document (One-time calculation)
+                console.log("Initializing Stock Aggregate Document...");
+                const itemsRef = collectionGroup(db, 'items');
+                const itemsSnapshot = await getDocs(itemsRef);
+
+                let totalItems = 0;
+                let totalQuantity = 0;
+                let totalValue = 0;
+
+                itemsSnapshot.forEach(doc => {
+                    const data = doc.data();
+                    totalItems++;
+                    totalQuantity += (data.quantity || 0);
+                    totalValue += (data.quantity || 0) * (data.price || 0);
+                });
+
+                const newSummary = { totalItems, totalQuantity, totalValue };
+                await setDoc(aggRef, newSummary);
+                setStockSummary(newSummary);
+            }
 
         } catch (error) {
             console.error("Error fetching dashboard data:", error);
@@ -75,7 +111,15 @@ function Dashboard() {
                     </div>
 
                     {/* Right Column */}
-                    <div className="h-full">
+                    <div className="h-full flex flex-col">
+                        {/* Stock Summary Box */}
+                        {stockSummary && (
+                            <StockSummaryBox
+                                totalItems={stockSummary.totalItems}
+                                totalQuantity={stockSummary.totalQuantity}
+                                totalValue={stockSummary.totalValue}
+                            />
+                        )}
                         <RecentTransactionsList transactions={recentTransactions} godownsMap={godownsMap} />
                     </div>
                 </div>

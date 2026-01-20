@@ -267,11 +267,11 @@ function StocksPage() {
                     {/* Header Row (Desktop) */}
                     <div className="hidden md:grid grid-cols-12 gap-4 p-4 bg-gray-50 border-b border-gray-100 font-medium text-gray-500 text-sm">
                         <div className="col-span-4">Product Name</div>
-                        <div className="col-span-2">SKU</div>
-                        <div className="col-span-2 text-right">Quantity</div>
+                        <div className="col-span-1">SKU</div>
+                        <div className="col-span-1 text-right">Qty</div>
                         <div className="col-span-1 text-right">Price</div>
-                        <div className="col-span-1 text-right">Category</div>
-                        <div className="col-span-2 text-right">Godown</div>
+                        <div className="col-span-2 text-right">Category</div>
+                        <div className="col-span-3 text-right">Godown</div>
                     </div>
 
                     {/* Loading Initial */}
@@ -298,21 +298,21 @@ function StocksPage() {
                                 className="p-4 hover:bg-gray-50 transition flex flex-col md:grid md:grid-cols-12 gap-2 md:gap-4 items-start md:items-center"
                             >
                                 {/* Mobile: Name & SKU */}
-                                <div className="col-span-4 w-full">
-                                    <h3 className="font-semibold text-gray-900">{item.name}</h3>
-                                    <span className="md:hidden text-xs text-gray-500">SKU: {item.sku}</span>
+                                <div className="col-span-4 w-full pr-2">
+                                    <h3 className="font-semibold text-gray-900 break-words">{item.name}</h3>
+                                    <span className="md:hidden text-xs text-gray-500 break-all">SKU: {item.sku}</span>
                                 </div>
 
                                 {/* Desktop SKU */}
-                                <div className="col-span-2 hidden md:block text-sm font-mono text-gray-500">
+                                <div className="col-span-1 hidden md:block text-sm font-mono text-gray-500 break-all">
                                     {item.sku}
                                 </div>
 
                                 {/* Quantity */}
-                                <div className="col-span-2 w-full flex justify-between md:justify-end items-center">
+                                <div className="col-span-1 w-full flex justify-between md:justify-end items-center">
                                     <span className="md:hidden text-sm text-gray-500">Quantity:</span>
                                     <span className={`font-medium ${item.quantity < 10 ? 'text-red-600' : 'text-gray-900'}`}>
-                                        {item.quantity} units
+                                        {item.quantity}
                                     </span>
                                 </div>
 
@@ -322,17 +322,19 @@ function StocksPage() {
                                     <span className="text-gray-600">₹{item.price}</span>
                                 </div>
                                 {/* Category */}
-                                <div className="col-span-1 w-full flex justify-between md:justify-end items-center">
+                                <div className="col-span-2 w-full flex justify-between md:justify-end items-center">
                                     <span className="md:hidden text-sm text-gray-500">Category:</span>
-                                    <span className="text-gray-600 text-sm">{item.category || '-'}</span>
+                                    <span className="text-gray-600 text-sm break-words text-right">{item.category || '-'}</span>
                                 </div>
 
                                 {/* Godown */}
-                                <div className="col-span-2 w-full flex justify-between md:justify-end items-center">
+                                <div className="col-span-3 w-full flex justify-between md:justify-end items-center">
                                     <span className="md:hidden text-sm text-gray-500">Location:</span>
-                                    <div className="flex items-center text-sm text-blue-600 bg-blue-50 px-2 py-1 rounded-full">
-                                        <MapPin size={12} className="mr-1" />
-                                        {godownsMap[item.godownId || ""] || "Loading..."}
+                                    <div className="flex items-center text-sm text-blue-600 bg-blue-50 px-2 py-1 rounded-full max-w-full justify-end h-auto">
+                                        <MapPin size={12} className="mr-1 shrink-0" />
+                                        <span className="break-words text-right">
+                                            {godownsMap[item.godownId || ""] || "Loading..."}
+                                        </span>
                                     </div>
                                 </div>
                             </div>
